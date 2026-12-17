@@ -117,6 +117,7 @@
     master = gain(ctx.destination, mainLevel);
     music = gain(master, musicLevel);
     effects = gain(master, fxLevel);
+    setupWeapons();
     const stage = gain(music, 1);
     room(stage);
     keys = pan(stage, -.24);
@@ -351,5 +352,288 @@
     source.stop(t + duration);
   }
 
-  window.DepotAudio = { start, set, intensity, suspend, tone };
+  // Dry attack straight to the effects bus. Give the walls different distances
+  // and bandwidths, then catch coincident peaks without compressor lookahead.
+  let weaponBus;
+  function setupWeapons() {
+    const ceiling = ctx.createWaveShaper();
+    const curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i++) {
+      curve[i] = .59 * Math.tanh(2.65 * (i / 1024 - 1));
+    }
+    ceiling.curve = curve;
+    ceiling.connect(effects);
+    weaponBus = gain(ceiling, .64);
+    for (const [seconds, cutoff, side, level] of [
+      [.019, 4400, -.72, .23], [.034, 3100, .78, .18], [.081, 1600, -.25, .11]
+    ]) {
+      const delay = ctx.createDelay(.1);
+      delay.delayTime.value = seconds;
+      const wall = ctx.createBiquadFilter();
+      wall.frequency.value = cutoff;
+      wall.Q.value = -5;
+      weaponBus.connect(delay);
+      delay.connect(wall);
+      wall.connect(pan(gain(ceiling, level * .64), side));
+    }
+  }
+
+  // Bass floor, body resonance, crack, decay (ms), action pitch, trim.
+  const reports = [
+    [49,  215,  2800, 155,  790, 1.00], // Yardmaster
+    [93,  510,  5700,  65, 1730,  .76], // Switchback
+    [64,  335,  4100, 123, 1250,  .97], // Crown
+    [108, 690,  4900,  44, 2100,  .61], // Relay
+    [79,  435,  7200,  67, 1450,  .73], // Signal
+    [66,  290,  5100, 110, 1120,  .91], // Northstar
+    [58,  265,  3600,  82,  710,  .83], // Freight
+    [52,  380,  8300, 155,  970, 1.02], // Overland
+    [44,  168,  2400, 188,  620, 1.04], // Twin Pines
+    [56,  325,  6600, 148, 1560,  .90]  // Aurora
+  ];
+
+  // Render each take once. All offsets and decay constants below are in ms.
+  // Even a long belt of fire only needs one short-lived source per round.
+  function weaponTake(id, phase) {
+    const [bass, body, crack, decay, metal] = reports[id];
+    const rate = 32000, ms = rate / 1000, radians = 2 * Math.PI / rate;
+    const firing = phase === -1;
+    const buffer = ctx.createBuffer(1, (firing ? 950 : 430) * ms, rate);
+    const data = buffer.getChannelData(0);
+    const random = Math.random;
+    const jitter = () => .94 + random() * .12;
+
+    // Exponentially settling pressure pulse or a struck, ringing mode.
+    function ring(at, from, to, fall, life, level) {
+      const end = Math.min(data.length, (at + life * 7) * ms);
+      const fade = Math.exp(-1 / (ms * life)), drop = Math.exp(-1 / (ms * fall));
+      let angle = 0, delta = (from - to) * radians;
+      for (let i = Math.round(at * ms); i < end; i++) {
+        angle += to * radians + delta;
+        data[i] += level * Math.sin(angle);
+        level *= fade;
+        delta *= drop;
+      }
+    }
+
+    // Excite a damped bandpass with fresh turbulence. Short attacks make a
+    // pressure edge, longer ones give steel scrapes and diffuse late returns.
+    function hiss(at, center, q, life, level, attack = .12) {
+      const w = center * radians, alpha = Math.sin(w) / (2 * q);
+      const a = 2 * Math.cos(w) / (1 + alpha), b = (1 - alpha) / (1 + alpha);
+      const drive = Math.sqrt(alpha / (1 + alpha));
+      const fade = Math.exp(-1 / (life * ms)), rise = Math.exp(-1 / (attack * ms));
+      const end = Math.min(data.length, (at + life * 6) * ms);
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0, edge = 1;
+      for (let i = Math.round(at * ms); i < end; i++) {
+        const x = random() * 2 - 1;
+        const y = drive * (x - x2) + a * y1 - b * y2;
+        data[i] += y * level * (1 - edge);
+        x2 = x1; x1 = x; y2 = y1; y1 = y;
+        level *= fade;
+        edge *= rise;
+      }
+    }
+
+    function clack(at, pitch, power) {
+      const f = metal * pitch * jitter();
+      hiss(at, Math.min(9500, f * 2.3), .86, 5, .32 * power);
+      ring(at, f * .43, f * .26, 3, 7, .14 * power);
+      ring(at, f, f, 1, 12, .076 * power);
+      ring(at + .6, f * 1.63, f * 1.63, 1, 19, .032 * power);
+    }
+    function slide(at, length, power) {
+      hiss(at, metal * .72, 1.4, length * .58, .16 * power, length * .17);
+      hiss(at, 4300, .64, length * .47, .08 * power, 4);
+      clack(at + length, .79, power);
+      clack(at + length + 9, 1.36, power * .43);
+    }
+    function brass(at, power) {
+      const f = 3350 * jitter();
+      for (const [offset, weight] of [[0, 1], [31, .52], [47, .24]]) {
+        hiss(at + offset, 5200, 1, 3, power * weight * .125);
+        ring(at + offset, f, f, 1, 24, power * weight * .049);
+        ring(at + offset, f * 1.42, f * 1.42, 1, 13, power * weight * .023);
+      }
+    }
+
+    if (firing) {
+      const d = decay * jitter();
+      // Primer, muzzle crack, chest impact and a slower, darker depot tail.
+      hiss(0, crack * jitter(), .62, 3.7, .82);
+      hiss(.7, body * 3.8, .74, d * .22, .43);
+      hiss(1, body * jitter(), .91, d * .44, .56);
+      ring(.5, bass * 4.6, bass, d * .065, d * .34, .55);
+      hiss(15, 720, .68, d * .91, .14, 14);
+      hiss(34, 184, 1.25, d * 1.12, .12, 27);
+      const cycle = jitter();
+      switch (id) {
+        case 0: // Pump back, hull out, fore-end locks forward.
+          hiss(5, 1600, .47, 36, .34);
+          slide(245 * cycle, 76, .93);
+          slide(418 * cycle, 65, 1.16);
+          break;
+        case 1:
+          clack(18, 1.2, .63);
+          slide(29, 34, .78);
+          brass(294 * cycle, .55);
+          break;
+        case 2: // Cylinder gap spits; no reciprocating slide.
+          hiss(4, 5500, 1.5, 19, .37);
+          ring(6, 810, 485, 8, 28, .18);
+          clack(143 * cycle, 1.26, .43);
+          break;
+        case 3:
+          clack(12, .87, .65);
+          clack(48 * cycle, 1.22, .52);
+          break;
+        case 4:
+          hiss(9, 6100, 1.6, 11, .31);
+          clack(52 * cycle, .83, .78);
+          brass(245 * cycle, .32);
+          break;
+        case 5:
+          slide(169 * cycle, 68, .83);
+          brass(396 * cycle, .56);
+          slide(345 * cycle, 56, .96);
+          break;
+        case 6: // Bolt mass and loose belt links.
+          ring(37, 290, 107, 6, 16, .25);
+          clack(49, .8, .91);
+          clack(68 * cycle, 2.8, .56);
+          brass(136 * cycle, .5);
+          break;
+        case 7:
+          hiss(3, 6600, .92, 21, .45);
+          hiss(112, 1120, .85, 77, .18, 2);
+          clack(284, 1.34, .75);
+          slide(315, 88, .94);
+          slide(555, 93, 1.05);
+          clack(715, .69, .87);
+          break;
+        case 8:
+          hiss(8, 850, .48, 55, .55);
+          ring(10, 165, 62, 19, 58, .41);
+          clack(52, 1.25, .64);
+          break;
+        case 9: // Detuned ion discharge and branching arcs.
+          ring(0, 2480, 94, 26, 83, .29);
+          ring(2, 3160, 143, 19, 65, .23);
+          for (let i = 0; i < 8; i++) {
+            const t = 9 + i * 19 * jitter();
+            hiss(t, 5300 * jitter(), 2, 3, .32 - i * .027);
+            ring(t, 1900 * jitter(), 420 * jitter(), 5, 9, .135 - i * .011);
+          }
+          ring(64, 195, 625, 110, 96, .076);
+          break;
+      }
+    } else {
+      // Separate gestures, never schedule another phase: reloads can be interrupted.
+      switch (id) {
+        case 0:
+        case 5: { // One pass per shell or cartridge.
+          const rifle = id === 5;
+          if (phase === 0) {
+            hiss(0, rifle ? 3300 : 1250, .76, 34, .105, 5);
+            clack(28, 1.7, .47);
+          } else if (phase === 1) {
+            slide(0, rifle ? 36 : 58, .68);
+            if (rifle) brass(42, .59);
+          } else {
+            clack(0, .82, .88);
+            ring(4, 445, 237, 13, 20, .078);
+            clack(24, 1.47, .43);
+          }
+          break;
+        }
+        case 2:
+        case 8: { // Swing out / break open, eject, seat, snap shut.
+          const twin = id === 8;
+          if (phase === 0) {
+            clack(0, 1.6, .81);
+            slide(21, twin ? 104 : 57, .86);
+            for (let i = 0; i < (twin ? 2 : 6); i++) brass(139 + i * 19 * jitter(), twin ? .87 : .56);
+          } else if (phase === 1) {
+            if (twin) {
+              slide(0, 52, .76);
+              slide(135, 46, .82);
+            } else {
+              for (let i = 0; i < 6; i++) clack(i * 12, 1.47, .36);
+              clack(106, .67, .84);
+            }
+          } else {
+            slide(0, twin ? 59 : 31, 1.15);
+            clack(twin ? 83 : 57, 1.35, .72);
+          }
+          break;
+        }
+        case 6:
+          if (phase === 0) {
+            clack(0, 2.1, .85);
+            slide(29, 96, 1.13);
+          } else if (phase === 1) {
+            clack(0, .57, 1.25);
+            for (let i = 0; i < 9; i++) clack(24 + i * 21 * jitter(), 2.7, .55);
+          } else {
+            clack(0, .8, 1.24);
+            slide(47, 109, 1.1);
+            clack(218, 1.38, .88);
+          }
+          break;
+        case 9:
+          clack(0, .68, .71);
+          if (phase === 0) {
+            ring(2, 880, 58, 62, 71, .12);
+            hiss(4, 3700, .64, 87, .11, 14);
+          } else if (phase === 1) {
+            slide(0, 71, .91);
+            ring(76, 104, 350, 32, 45, .14);
+          } else {
+            ring(0, 62, 440, 102, 93, .13);
+            ring(7, 95, 660, 114, 76, .09);
+            hiss(137, 5100, 2, 18, .15);
+          }
+          break;
+        default: { // Pistol, SMG, carbine and scoped rifle magazines.
+          const travel = { 1: 42, 3: 65, 4: 84, 7: 102 }[id] * jitter();
+          if (phase === 0) {
+            clack(0, 1.25, .62);
+            slide(23, travel, .54);
+          } else if (phase === 1) {
+            slide(0, travel, .91);
+            clack(travel + 29, .52, .79);
+          } else {
+            clack(0, 1.42, .69);
+            slide(11, travel * .64, 1.03);
+            if (id === 7) clack(148, .69, .92);
+          }
+        }
+      }
+    }
+    return buffer;
+  }
+
+  const takes = new Map();
+  function weapon(id, phase) {
+    if (timer === null || !mainLevel || !fxLevel || !Number.isInteger(id) || !reports[id]) return;
+    const index = 4 * id + phase + 1;
+    if (!takes.has(index)) takes.set(index, []);
+    const bank = takes.get(index);
+    const count = phase === -1 ? 4 : 2;
+    if (bank.length < count) bank.push(weaponTake(id, phase));
+    const source = ctx.createBufferSource();
+    source.buffer = bank[bank.length - 1];
+    if (bank.length === count) bank.unshift(bank.pop());
+    source.playbackRate.value = .966 + Math.random() * .068;
+    const level = phase === -1 ? reports[id][5] : .83;
+    source.connect(gain(weaponBus, level * (.92 + Math.random() * .12)));
+    source.start();
+  }
+
+  function shot(id) { weapon(id, -1); }
+  function reload(id, phase) {
+    if (phase === 0 || phase === 1 || phase === 2) weapon(id, phase);
+  }
+
+  window.DepotAudio = { start, set, intensity, suspend, tone, shot, reload };
 })();
