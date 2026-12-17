@@ -1,0 +1,66 @@
+name: Publish Last Service pre-alpha
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'build/Last-Service-*.html'
+      - '.github/workflows/pre-alpha.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: last-service-pre-alpha
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Demetri3/Last-Service'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish new numbered builds and verify each download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Read committed files at the triggering revision without executing game code.
+          gh api "repos/$GH_REPO/contents/build?ref=$GITHUB_SHA" --jq '.[].name' > builds.txt
+          while IFS= read -r file; do
+            [[ "$file" =~ ^Last-Service-([0-9]+)\.html$ ]] || continue
+            number="${BASH_REMATCH[1]}"
+            tag="pre-alpha-$number"
+            if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+              echo "Keeping existing release $tag"
+              continue
+            fi
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GH_REPO/contents/build/$file?ref=$GITHUB_SHA" > "$file"
+            test -s "$file"
+            grep -qi '<!doctype html>' "$file"
+            grep -qi '</html>' "$file"
+            sha256sum "$file" > "$file.sha256"
+            {
+              echo "### Depot 03 · Playtest $number"
+              echo
+              echo "Download **$file** from Assets and open it in Chrome or Edge on a desktop with WebGL 2. No installation or server required."
+              echo
+              echo "Choose **Full run**, then **Enter Depot** to start Round 1. Hold **B** near a loading door or window to add boards. Press **P** to pause."
+              echo
+              echo "Pre-alpha build with temporary art. Performance and gameplay may change."
+              echo
+              echo "[Controls and playtest guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/README.md)"
+              echo
+              echo "SHA-256: $(cut -d ' ' -f 1 "$file.sha256")"
+            } > notes.md
+            gh release create "$tag" "$file" "$file.sha256" \
+              --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Last Service — Pre-Alpha $number" --notes-file notes.md
+            mkdir -p verify
+            gh release download "$tag" --pattern "$file" --dir verify
+            cmp "$file" "verify/$file"
+          done < <(sort -V builds.txt)
