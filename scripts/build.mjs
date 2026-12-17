@@ -9,12 +9,12 @@ function embed(token,replacement){
   page=page.replace(token,()=>replacement);
 }
 for(const css of ['style.css','settings.css'])embed('<link rel="stylesheet" href="'+css+'">','<style>'+read(css)+'</style>');
-for(const js of ['score.js','settings.js','viewmodels.js','game.js'])embed('<script src="'+js+'"></script>','<script>'+read(js)+'</script>');
+for(const js of ['score.js','settings.js','viewmodels.js','districts.js','route.js','game.js'])embed('<script src="'+js+'"></script>','<script>'+read(js)+'</script>');
 for(const img of ['depot.png','surfaces.webp','infected.webp']){
   const src='assets/'+img;
   embed(src,'data:image/'+img.split('.')[1]+';base64,'+readFileSync(file(src)).toString('base64'));
 }
 mkdirSync(file('build/'),{recursive:true});
-const out='build/Last-Service-05.html';
+const out='build/Last-Service-06.html';
 writeFileSync(file(out),page);
 console.log(createHash('sha256').update(page).digest('hex'),out);

@@ -1,14 +1,72 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Last Service • Depot 03</title>
-<link rel="stylesheet" href="style.css">
-<canvas id=world></canvas><div id=shade></div><canvas id=hud></canvas>
-<main id=menu><small id=tag>ONTARIO &nbsp; / &nbsp; DEPOT 03 &nbsp; • &nbsp; PRE-ALPHA 05</small>
-<h1 id=title>LAST<br>SERVICE</h1><p id=desc>Defend the depot against six types of infected. The Night Dispatch locker by your starting point gives you one free draw from ten weapons.</p>
-<label id=modeLabel style="margin-bottom:13px">Start &nbsp;<select id=mode><option value=1>Full run</option><option value=2>Round 2 / Runners</option><option value=3>Round 3 / Breachers</option></select></label><div><button id=start>ENTER DEPOT &nbsp; →</button><button id=reset hidden>RESTART</button></div>
-<footer id="tips"></footer></main>
-<link rel="stylesheet" href="settings.css">
-<div hidden><img id=surfaces src="assets/surfaces.webp"><img id=skins src="assets/infected.webp"></div><div id=stats></div>
-<script src="score.js"></script>
-<script src="settings.js"></script>
-<script src="viewmodels.js"></script>
-<script src="game.js"></script></html>
-
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Last Service · N03 · Pre-Alpha 06</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <canvas id="world"></canvas><div id="shade"></div><canvas id="hud"></canvas>
+  <main id="menu">
+    <div class="depot-scene" aria-hidden="true"></div>
+    <div class="menu-content">
+      <header class="masthead">
+        <div class="line-id">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <rect x="4" y="2" width="16" height="18" rx="3"/>
+            <path d="M4 6h16M4 14h16M7 17h1m8 0h1M7 20v2m10-2v2M1 8v3m22-3v3"/>
+          </svg>
+          N03
+        </div>
+        <span>Ontario <span class="region">Night Transit</span></span>
+        <small id="tag">Pre-Alpha 06</small>
+      </header>
+      <section class="dispatch" aria-labelledby="title">
+        <h1 id="title">Last<br>Service</h1>
+        <div class="line-map" role="img" aria-label="Route N03. Start at Depot 03 in the centre. Violet Café to the west. Hydro Works to the east.">
+          <div class="track" aria-hidden="true"><span></span></div>
+          <div class="stop west">Violet Café<small>West</small></div>
+          <div class="stop depot">Depot 03<small>Start</small></div>
+          <div class="stop east">Hydro Works<small>East</small></div>
+        </div>
+        <label id="modeLabel" for="mode">
+          <span>6 rounds</span>
+          <select id="mode" aria-label="Starting round">
+            <option value="1">Full run</option>
+            <option value="2">Round 2 / Runners</option>
+            <option value="3">Round 3 / Breachers</option>
+            <option value="4">Round 4 / Blackout</option>
+            <option value="5">Round 5 / Crossfire</option>
+            <option value="6">Round 6 / Last Call</option>
+          </select>
+        </label>
+        <div class="ls-menu-actions">
+          <button id="start">Enter depot</button>
+          <button id="reset" hidden>Restart</button>
+        </div>
+        <p id="desc">Press <kbd data-key="KeyE">E</kbd> at spawn for a free first weapon draw.</p>
+      </section>
+      <footer class="menu-help">
+        <span><kbd data-key="KeyC">C</kbd> Toggle crouch</span>
+        <span><kbd data-key="KeyW">W</kbd>+<kbd data-key="ShiftLeft">Shift</kbd>+<kbd data-key="KeyC">C</kbd> Slide</span>
+        <span><kbd>Tab</kbd> Hold for map</span>
+        <span><kbd data-key="KeyE">E</kbd> Interact</span>
+        <details>
+          <summary>More controls</summary>
+          <div id="tips"></div>
+        </details>
+      </footer>
+    </div>
+  </main>
+  <div hidden><img id="surfaces" alt="" src="assets/surfaces.webp"><img id="skins" alt="" src="assets/infected.webp"></div>
+  <div id="stats"></div>
+  <script src="score.js"></script>
+  <script src="settings.js"></script>
+  <script src="viewmodels.js"></script>
+  <script src="districts.js"></script>
+  <script src="route.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -6,18 +6,18 @@
   align-items: stretch;
 }
 #menu .ls-menu-actions > button { margin: 0; }
-#ls-launch {
+#menu #ls-launch {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 13px 19px;
+  padding: 10px clamp(12px, 1.3vw, 26px);
   background: #132029ed;
   border: 1px solid #52616a;
   color: #f0f2ed;
 }
 #ls-launch svg { color: #ffbf66; }
-#ls-launch:hover { background: #25333b; border-color: #ffbf66; }
+#menu #ls-launch:hover { background: #25333b; border-color: #ffbf66; }
 #ls-launch:focus-visible { outline: 3px solid #ffcb79; outline-offset: 3px; }
 
 #ls-settings {
@@ -331,7 +331,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 42px;
+  min-height: 39px;
   font-size: 15px;
   font-weight: 500;
 }

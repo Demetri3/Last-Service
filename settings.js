@@ -11,6 +11,7 @@
     fov:       [50, 88, 1],
     master:    [0, 1, .01],
     music:     [0, 1, .01],
+    rain:      [0, 1, .01],
     effects:   [0, 1, .01]
   };
   const choices = {
@@ -21,13 +22,13 @@
   };
   const defaults = {
     sens: 16, adsSens: .62, smoothing: 20, invert: false, toggleAim: false,
-    master: 1, music: .7, effects: 1,
+    master: 1, music: .7, rain: .72, effects: 1,
     fov: 65, bob: 1, detail: '1', scale: '1', limit: '0', gore: 'full'
   };
   const actions = {
     KeyW: 'Move forward', KeyS: 'Move backward', KeyA: 'Strafe left', KeyD: 'Strafe right',
-    ShiftLeft: 'Sprint', Space: 'Fire',
-    KeyR: 'Reload', KeyB: 'Board up', KeyE: 'Use kit', KeyF: 'Flashlight',
+    ShiftLeft: 'Sprint', KeyC: 'Crouch / slide', Space: 'Fire',
+    KeyR: 'Reload', KeyB: 'Board up', KeyE: 'Interact', KeyF: 'Flashlight',
     KeyP: 'Pause', KeyV: 'Performance stats'
   };
   const codes = Object.keys(actions);
@@ -42,10 +43,10 @@
     return keyNames[code] || code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
   }
 
-  // Only bind physical keys. This also keeps Tab available for navigation.
+  // Tab opens the map. Number keys 1–6 are reserved for purchases.
   function bindable(code) {
     return typeof code === 'string' && (Object.hasOwn(keyNames, code) ||
-      /^(Key[A-Z]|Digit[05-9]|Space|Backspace|Delete|Insert|Home|End|F[1-9]|F1[0-2]|Numpad[0-9]|Numpad(Add|Subtract|Multiply|Divide|Decimal))$/.test(code));
+      /^(Key[A-Z]|Digit[0789]|Space|Backspace|Delete|Insert|Home|End|F[1-9]|F1[0-2]|Numpad[0-9]|Numpad(Add|Subtract|Multiply|Divide|Decimal))$/.test(code));
   }
 
   let values = { ...defaults };
@@ -68,10 +69,21 @@
       values[key] = value;
     }
   }
-  // Restore the keymap as a unit so a partial or corrupt swap cannot duplicate a binding.
-  const assigned = codes.map(code => saved?.keys?.[code]);
-  if (assigned.every(bindable) && new Set(assigned).size === codes.length) {
-    for (const code of codes) keys[code] = saved.keys[code];
+  // Keep valid pre-06 bindings, even if C was already in use or a key is now reserved.
+  const used = new Set();
+  const missing = [];
+  for (const action of codes) {
+    const code = saved?.keys?.[action];
+    if (bindable(code) && !used.has(code)) {
+      keys[action] = code;
+      used.add(code);
+    } else {
+      missing.push(action);
+    }
+  }
+  const spare = codes.filter(code => !used.has(code) && !missing.includes(code));
+  for (const action of missing) {
+    if (used.has(action)) keys[action] = spare.shift();
   }
 
   const dialog = document.createElement('dialog');
@@ -139,8 +151,9 @@
     Audio: [
       group('Volume'),
       row('master', 'Master volume', 'Overall level for all game audio.'),
-      row('music', 'Music', 'Background music.'),
-      row('effects', 'Sound effects', 'Weapons, enemies and depot ambience.')
+      row('music', 'Ambience', 'Quiet horror textures in the background.'),
+      row('rain', 'Rain', 'Rainfall and splashes.'),
+      row('effects', 'Sound effects', 'Weapons, enemies and interactions.')
     ].join(''),
     Graphics: [
       group('Camera'),
@@ -156,9 +169,13 @@
       ${group('Keyboard')}
       <div id="ls-bind-help" role="status"></div>
       <div class="ls-bindings">${bindings(codes.slice(0, 6))}${bindings(codes.slice(6))}</div>
-      ${group('Mouse · fixed')}
-      <div class="ls-bindings"><div class="ls-binding">Fire <kbd>LMB</kbd></div>
-        <div class="ls-binding">Aim <kbd>RMB</kbd></div></div>`
+      ${group('Fixed controls')}
+      <div class="ls-bindings">
+        <div><div class="ls-binding">Map (hold) <kbd>Tab</kbd></div>
+          <div class="ls-binding">Purchases <kbd>1–6</kbd></div></div>
+        <div><div class="ls-binding">Fire <kbd>LMB</kbd></div>
+          <div class="ls-binding">Aim <kbd>RMB</kbd></div></div>
+      </div>`
   };
   const tabs = Object.keys(panels);
   dialog.id = 'ls-settings';
@@ -166,7 +183,7 @@
   dialog.innerHTML = `
     <div class="ls-head">
       <span class="ls-sign">${icon('bus')}</span>
-      <div><div class="ls-depot">Ontario &nbsp;/&nbsp; Depot 03</div><h2 id="ls-title">Settings</h2></div>
+      <div><div class="ls-depot">N03 &nbsp;/&nbsp; Depot 03</div><h2 id="ls-title">Settings</h2></div>
       <svg class="ls-map" aria-hidden="true" viewBox="0 0 340 100" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M0 84h64l52-52h118l40-40M46 108l69-69h51l32 32h88l62-62M120 106l62-62h53l48-48"/>
         <path d="M37 -6l72 72h99l48-48h90M248 106l-32-32V-6" opacity=".4"/>
@@ -257,6 +274,10 @@
 
   function showBindings(message = bindHint) {
     help.textContent = message;
+    for (const hint of document.querySelectorAll('#menu [data-key]')) {
+      const key = keys[hint.dataset.key];
+      hint.textContent = key === 'ShiftLeft' ? 'Shift' : keyLabel(key);
+    }
     for (const button of dialog.querySelectorAll('[data-bind]')) {
       const code = button.dataset.bind;
       const pending = button === listening;
@@ -282,6 +303,10 @@
   }
 
   function assign(code) {
+    if (/^Digit[1-6]$/.test(code)) {
+      showBindings('Keys 1–6 are reserved for purchases. Choose another key or press Escape.');
+      return;
+    }
     if (!bindable(code)) {
       showBindings(`${keyLabel(code || 'This key')} is unavailable. Try another key or press Escape to cancel.`);
       return;
@@ -330,6 +355,30 @@
   const start = document.querySelector('main #start');
   start.parentElement.classList.add('ls-menu-actions');
   start.after(launcher);
+
+  // The game supplies a fresh shortcut string after a rebind. Lay it out on demand.
+  const tips = document.getElementById('tips');
+  const more = tips.closest('details');
+  if (more) {
+    more.addEventListener('toggle', () => {
+      if (!more.open || tips.childElementCount) return;
+      const rows = tips.textContent.split(/ {4}\/ {4}/).map(line => line.split(/ {2}/));
+      if (!rows.every(row => row.length === 2)) return;
+      tips.replaceChildren(...rows.map(([key, action]) => {
+        const item = document.createElement('div');
+        const cap = document.createElement('kbd');
+        cap.textContent = key;
+        item.append(action, cap);
+        return item;
+      }));
+    });
+    more.addEventListener('focusout', event => {
+      if (!more.contains(event.relatedTarget)) more.open = false;
+    });
+    more.addEventListener('keydown', event => {
+      if (event.key === 'Escape') more.open = false;
+    });
+  }
 
   const closeButton = find('.ls-close');
   const done = find('.ls-done');
