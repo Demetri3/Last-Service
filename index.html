@@ -1,0 +1,11 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Last Service • Combat study</title>
+<link rel="stylesheet" href="style.css">
+<canvas id=world></canvas><div id=shade></div><canvas id=hud></canvas>
+<main id=menu><small id=tag>ONTARIO &nbsp; / &nbsp; DEPOT 03 &nbsp; • &nbsp; PLAYTEST 03</small>
+<h1 id=title>LAST<br>SERVICE</h1><p id=desc>The first wave walks. The second lunges. By the third, they can tear down two boards in a single hit. Defend five entrances through three rounds.</p>
+<label id=modeLabel style="margin-bottom:13px">Start &nbsp;<select id=mode><option value=1>Full run</option><option value=2>Round 2 / Runners</option><option value=3>Round 3 / Breachers</option></select></label><div><button id=start>ENTER DEPOT &nbsp; →</button><button id=reset hidden>RESTART</button></div>
+<footer><b>WASD</b> move &nbsp; <b>SHIFT</b> sprint &nbsp; <b>MOUSE</b> look<br><b>LMB</b> fire &nbsp; <b>RMB</b> aim &nbsp; <b>R</b> reload &nbsp; <b>F</b> light<br><b>Hold B</b> board up &nbsp; <b>E</b> kit &nbsp; <b>P</b> pause &nbsp; <b>V</b> frame times<br>
+<label>FPS <select id=limit><option value="60">60</option><option value="0">Display</option></select></label> &nbsp; <label>Rain <select id=detail><option value="1">Rich</option><option value="0">Light</option></select></label> &nbsp; <label>Scale <select id=scale><option value="1">100%</option><option value=".8">80%</option><option value=".65">65%</option></select></label> &nbsp; <label>Look <input id=sens type=range min=4 max=36 value=16></label> &nbsp; <label><input style="width:auto" id=sound type=checkbox checked> Sound</label></footer></main>
+<div id=stats></div>
+<script src="game.js"></script></html>
+
