@@ -2,7 +2,7 @@
 
 A single-player, first-person zombie survival prototype set in a rain-soaked Ontario bus depot. Hold three loading doors and two windows through three rounds. Between attacks, decide whether to spend your parts on the shotgun or the barricades.
 
-**[Download Playtest 03 for desktop](https://github.com/Demetri3/Last-Service/raw/refs/heads/main/build/Last-Service-03.html)**
+**[Download Pre-Alpha 03 for desktop](https://github.com/Demetri3/Last-Service/releases/download/pre-alpha-03/Last-Service-03.html)** · [All playable builds](https://github.com/Demetri3/Last-Service/releases)
 
 ## Play Depot 03
 
@@ -63,7 +63,11 @@ To regenerate the playable file with Node.js, run this from the repository root.
 node scripts/build.mjs
 ```
 
-The script writes `build/Last-Service-03.html` and prints its SHA-256 checksum. Commit the regenerated file with source changes so the download matches the game.
+The script writes `build/Last-Service-03.html` and prints its SHA-256 checksum. For the next playtest, increment the output filename in the script and commit the new build alongside the matching source. Keep the old filenames reserved for their original releases.
+
+## Publish a pre-alpha
+
+Push a new numbered file such as `build/Last-Service-04.html` to `main`. The [release workflow](.github/workflows/pre-alpha.yml) publishes it under **Releases** as a pre-release, attaches a SHA-256 checksum and verifies the downloaded HTML against the committed file. It skips existing tags. Use a new number for each update to a published build.
 
 ## Licence
 
