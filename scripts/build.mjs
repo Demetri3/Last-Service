@@ -1,22 +1,20 @@
-// Run with Node.js from any working directory. No third-party dependencies.
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-
-const root = new URL('../', import.meta.url);
-const file = path => new URL(path, root);
-const read = path => readFileSync(file(path), 'utf8');
-
-function replaceOnce(input, token, replacement) {
-  if (input.split(token).length !== 2) throw new Error('Expected one occurrence of ' + token);
-  return input.replace(token, () => replacement);
+// Build the standalone offline release using Node's standard library.
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const file=name=>new URL('../'+name,import.meta.url);
+const read=name=>readFileSync(file(name),'utf8').replaceAll('\r','');
+let page=read('index.html');
+function embed(token,replacement){
+  if(page.split(token).length!==2)throw Error('Expected one '+token);
+  page=page.replace(token,()=>replacement);
 }
-
-const art = readFileSync(file('assets/depot.png')).toString('base64');
-const css = replaceOnce(read('style.css'), 'assets/depot.png', 'data:image/png;base64,' + art);
-const page = replaceOnce(read('index.html'), '<link rel="stylesheet" href="style.css">', '<style>' + css + '</style>');
-const game = replaceOnce(page, '<script src="game.js"></script>', '<script>' + read('game.js') + '</script>');
-
-mkdirSync(file('build/'), { recursive: true });
-const out = 'build/Last-Service-03.html';
-writeFileSync(file(out), game, 'utf8');
-console.log(createHash('sha256').update(game).digest('hex') + '  ' + out);
+for(const css of ['style.css','settings.css'])embed('<link rel="stylesheet" href="'+css+'">','<style>'+read(css)+'</style>');
+for(const js of ['score.js','settings.js','game.js'])embed('<script src="'+js+'"></script>','<script>'+read(js)+'</script>');
+for(const img of ['depot.png','surfaces.webp','infected.webp']){
+  const src='assets/'+img;
+  embed(src,'data:image/'+img.split('.')[1]+';base64,'+readFileSync(file(src)).toString('base64'));
+}
+mkdirSync(file('build/'),{recursive:true});
+const out='build/Last-Service-04.html';
+writeFileSync(file(out),page);
+console.log(createHash('sha256').update(page).digest('hex'),out);
